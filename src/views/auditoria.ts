@@ -283,8 +283,7 @@ async function carregar(): Promise<void> {
   carregando = true;
   pintarCarregando();
 
-  // Filtros e página saem juntos: antes a página só era pedida depois que os
-  // filtros chegavam, e a tela esperava as duas viagens em fila. O catálogo
+  // Filtros e página saem juntos, sem esperar uma viagem pela outra. O catálogo
   // também traz a contagem do período, que alimenta os atalhos.
   const periodoDoResumo = { de: filtros.de || undefined, ate: filtros.ate || undefined };
   void getFiltrosAuditoria(periodoDoResumo)

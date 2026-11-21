@@ -9,8 +9,7 @@
  *
  * Cada permissão é uma chave liga/desliga. Nada grava sozinho: o que foi
  * mexido fica marcado, o rodapé conta as alterações e um único "Salvar" manda
- * tudo — antes havia um botão de salvar por bloco, e era fácil mexer em dois
- * projetos e gravar só um.
+ * tudo de uma vez, para não dar de mexer em dois projetos e gravar só um.
  *
  * Só a administração concede. O cargo é só informação — não dá permissão.
  */

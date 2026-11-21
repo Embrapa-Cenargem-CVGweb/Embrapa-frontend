@@ -10,8 +10,7 @@
  *
  * A chave do mapa (E01, E02...) é a POSIÇÃO do espaço na foto aérea, definida
  * em `hotspots.ts`. O código real do cadastro (CVG01) fica em `estufa.codigo`
- * e é o que aparece nas telas — antes a interface mostrava E05 onde o banco
- * dizia CVG05.
+ * e é o que aparece nas telas.
  */
 import type { Estufa, Estufas, EstufaStatus, Reserva, UnidadeCapacidade } from '../types';
 import { getCalendario, getCasasVegetacao, getReservas, type CalendarioOcupacao } from '../services/api';
@@ -23,11 +22,10 @@ export const reservas: Reserva[] = [];
 /**
  * Ocupação de TODAS as estufas, de hoje em diante, venha de quem vier.
  *
- * É com isto que o mapa pinta as estufas e a ficha conta os vasos. Antes a
- * conta saía de `reservas`, que o back-end filtra por pessoa: o pesquisador
- * não via a reserva de um projeto que não era dele e a estufa lotada aparecia
- * verde para ele e laranja para o administrador. A ocupação é a mesma para
- * todo mundo — é o que o calendário já mostrava.
+ * É com isto que o mapa pinta as estufas e a ficha conta os vasos. Não sai de
+ * `reservas`, que o back-end filtra por pessoa: assim a ocupação é a mesma
+ * para todo mundo (pesquisador e administrador veem a estufa lotada igual),
+ * como no calendário.
  */
 export const agenda: Reserva[] = [];
 
@@ -263,7 +261,7 @@ export async function carregarEstado(aoFalhar: 'avisar' | 'manter' = 'avisar'): 
  * Agora conta todas as reservas vigentes cujo período cobre hoje e soma as
  * quantidades — é o mesmo critério do back-end.
  */
-export function recalcularOcupacao(data = hojeISO()): void {
+function recalcularOcupacao(data = hojeISO()): void {
   for (const [chave, estufa] of Object.entries(ESTUFAS)) {
     const doDia = reservasDoEspaco(chave, data);
     const tomado = (unidade: UnidadeCapacidade): number => doDia

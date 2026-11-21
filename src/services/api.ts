@@ -4,9 +4,9 @@
  * `VITE_API_URL` é obrigatória: sem ela não há de onde ler nem para onde
  * gravar, e o app não tem fonte local nenhuma.
  *
- * Toda escrita passa por aqui — antes o front só sabia ler, e reserva,
- * aprovação, cancelamento e cadastro de usuário morriam no localStorage.
- * O token agora usa sessionStorage: expira ao fechar o navegador.
+ * Toda leitura e escrita passa por aqui (reserva, aprovação, cancelamento,
+ * cadastro de usuário...). O token fica no sessionStorage: expira ao fechar o
+ * navegador.
  *
  * Erro de validação do Laravel (422) vem como `{ message, errors: { campo:
  * [...] } }`. `mensagemDoErro` desembrulha isso para a frase que o back-end
@@ -21,8 +21,8 @@ const CHAVE_TOKEN = 'cvgweb:token';
 
 /**
  * Avisa o servidor que a sessão acabou, para o token deixar de valer lá
- * também. Antes o "Sair" só apagava o token do navegador: uma cópia dele
- * continuava funcionando. Não espera resposta nem passa pelos tratamentos de
+ * também: apagar só o do navegador deixaria uma cópia dele funcionando.
+ * Não espera resposta nem passa pelos tratamentos de
  * erro (o token pode já estar morto, e aí não há o que fazer).
  */
 export function encerrarSessaoNoServidor(): void {
@@ -114,10 +114,9 @@ let aoPerderSessaoOuvinte: AoPerderSessao | null = null;
  * Avisa quem precisa reagir a um token morto.
  *
  * Qualquer chamada pode receber 401 no meio da sessão — token expirado, acesso
- * desativado pela administração, banco recriado. Antes a tela mostrava o aviso
- * e seguia exibindo dados velhos com um token que não vale mais, e a próxima
- * ação falhava de novo. Agora a sessão é descartada no mesmo instante e a
- * casca da aplicação devolve a pessoa para a entrada.
+ * desativado pela administração, banco recriado. A sessão é descartada no
+ * mesmo instante e a casca da aplicação devolve a pessoa para a entrada, em
+ * vez de seguir exibindo dados velhos com um token que não vale mais.
  */
 export function aoPerderSessao(ouvinte: AoPerderSessao): void {
   aoPerderSessaoOuvinte = ouvinte;
@@ -299,7 +298,7 @@ export function getCalendario(de: string, ate: string): Promise<CalendarioOcupac
    Reservas
    =========================================================================== */
 
-export interface NovaReservaEmLote {
+interface NovaReservaEmLote {
   casa_vegetacao_id: number;
   itens: { unidade: 'VASO' | 'BANCADA'; quantidade: number }[];
   data_inicio: string;
@@ -324,7 +323,7 @@ export function aprovarReserva(id: number): Promise<any> {
  * Mexer em período ou quantidade devolve a reserva para PENDENTE: o back-end
  * decide isso e diz na mensagem da resposta.
  */
-export interface EdicaoReserva {
+interface EdicaoReserva {
   data_inicio?: string;
   data_fim?: string;
   quantidade?: number;
@@ -443,7 +442,7 @@ export function atualizarSituacaoEspaco(casaId: number, status: EstufaSituacao, 
    Usuários
    =========================================================================== */
 
-export interface NovoFuncionario {
+interface NovoFuncionario {
   nome: string;
   /** Único identificador de entrada: não há mais usuário/nick. */
   email: string;
@@ -468,7 +467,7 @@ export function criarFuncionario(dados: NovoFuncionario): Promise<any> {
  * Campos editáveis de um funcionário. Todos opcionais: o back-end valida com
  * `sometimes`, então o que não for enviado fica como está.
  */
-export interface DadosFuncionario {
+interface DadosFuncionario {
   nome?: string;
   email?: string;
   matricula?: string | null;
@@ -525,7 +524,7 @@ export interface EnvioDoConvite {
 }
 
 /** Como está o envio de e-mail do servidor (aviso da tela de usuários). */
-export interface SituacaoDoEmail {
+interface SituacaoDoEmail {
   mailer: string;
   remetente: string | null;
   pronto: boolean;
@@ -578,7 +577,7 @@ export interface MembroEquipe {
   permissoes_atualizadas_em?: string | null;
 }
 
-export interface CasaDoProjeto {
+interface CasaDoProjeto {
   id: number;
   codigo: string;
   descricao: string;
@@ -820,7 +819,7 @@ export function getProjetos(situacao?: SituacaoProjeto): Promise<any> {
    Sino de avisos
    =========================================================================== */
 
-export type TomAviso = 'urgente' | 'atencao' | 'ok' | 'info';
+type TomAviso = 'urgente' | 'atencao' | 'ok' | 'info';
 
 export interface AvisoApi {
   /** Estável: é por ela que o "lido" é guardado. */
@@ -852,7 +851,7 @@ export function marcarAvisosLidos(chaves: string[] | 'todas'): Promise<{ marcada
    Convites para projetos
    =========================================================================== */
 
-export type StatusConvite = 'PENDENTE' | 'ACEITO' | 'RECUSADO' | 'CANCELADO';
+type StatusConvite = 'PENDENTE' | 'ACEITO' | 'RECUSADO' | 'CANCELADO';
 
 export interface ConviteProjetoApi {
   id: number;
@@ -967,7 +966,7 @@ export function atualizarMembro(
 
 /** Concede ou revoga permissões de um membro. Só o adm consegue. */
 /** Permissão que vale no sistema todo (dada pelo adm na tela de usuários). */
-export interface PermissaoDeSistema {
+interface PermissaoDeSistema {
   chave: PermissaoProjeto;
   rotulo: string;
   descricao: string;
@@ -1109,7 +1108,7 @@ export interface FuncionarioApi {
   ultimo_acesso_em?: string | null;
 }
 
-export interface RespostaLogin {
+interface RespostaLogin {
   token: string;
   token_type?: string;
   funcionario: FuncionarioApi;
@@ -1138,7 +1137,7 @@ export function esqueciSenha(email: string): Promise<{ message?: string }> {
 }
 
 /** O que a tela do link mostra antes de pedir a senha. */
-export interface TokenAcesso {
+interface TokenAcesso {
   valido: boolean;
   tipo: 'CONVITE' | 'NOVA_SENHA';
   primeiro_acesso: boolean;
@@ -1165,7 +1164,7 @@ export async function consultarTokenAcesso(token: string): Promise<TokenAcesso> 
   return dados as TokenAcesso;
 }
 
-export interface SenhaDefinida {
+interface SenhaDefinida {
   message: string;
   nome: string;
   email: string;

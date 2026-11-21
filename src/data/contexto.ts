@@ -15,9 +15,9 @@ let contexto: Contexto | null = null;
 
 /**
  * Quem depende das permissões (menu, botão de reservar da ficha, lista de
- * projetos do formulário) se inscreve aqui. Antes o contexto era relido
- * depois de criar ou aprovar um projeto, mas ninguém ficava sabendo: o
- * formulário de reserva seguia com a lista antiga até recarregar a página.
+ * projetos do formulário) se inscreve aqui. Quando o contexto é relido (ao
+ * criar ou aprovar um projeto), todos são avisados, e o formulário de reserva
+ * já mostra a lista nova sem recarregar a página.
  */
 const ouvintes = new Set<() => void>();
 

@@ -72,8 +72,8 @@
 
    Nove colunas cabem na largura da tela, sem rolagem lateral: as larguras
    são fixas (table-layout: fixed) e o texto longo quebra dentro da coluna
-   em vez de empurrar a tabela. Antes o motivo do bloqueio ficava numa linha
-   só e a coluna Situação chegava a 470px — o lápis de editar saía da tela.
+   em vez de empurrar a tabela (o motivo do bloqueio numa linha só alargaria
+   a coluna Situação e tiraria o lápis de editar da tela).
    =========================================================================== */
 
 .table--espacos {

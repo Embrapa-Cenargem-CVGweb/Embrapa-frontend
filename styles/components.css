@@ -926,8 +926,8 @@
 
 /*
  * A faixa segue a SITUAÇÃO gravada, em minúsculas: ativa, reservada, ocupada,
- * manutencao, inativa. Antes o atributo vinha em maiúsculas e nenhuma regra
- * casava — a faixa ficava sempre cinza.
+ * manutencao, inativa. Em maiúsculas nenhuma regra casaria e a faixa ficaria
+ * cinza.
  */
 .status-select[data-status="ativa"] { border-left-color: var(--ok); }
 
@@ -1618,11 +1618,6 @@
 }
 
 .barra-inclusao .field {
-  margin-bottom: 0;
-}
-
-.perm-grupos {
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
   margin-bottom: 0;
 }
 

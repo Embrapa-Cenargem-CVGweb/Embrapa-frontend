@@ -27,7 +27,7 @@ export type EstufaStatus =
   | 'manutencao'
   | 'inativa';
 
-export type ReservaStatus = 'ativa' | 'pendente' | 'cancelada';
+type ReservaStatus = 'ativa' | 'pendente' | 'cancelada';
 
 /** Chave aceita pelo mapa de status: de espaço ou de reserva. */
 export type StatusKey = EstufaStatus | ReservaStatus;
@@ -40,7 +40,7 @@ export type Tom = 'ok' | 'busy' | 'booked' | 'down' | 'neutral';
 export type UnidadeCapacidade = 'VASO' | 'BANCADA';
 
 /** Vasos de um tamanho: "5 vasos de 3 cm". A estufa tem quantos tamanhos quiser. */
-export interface VasoDoTamanho {
+interface VasoDoTamanho {
   tamanho_cm: number;
   quantidade: number;
 }

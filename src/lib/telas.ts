@@ -4,7 +4,7 @@
  */
 import { html, icone, juntar, raw } from './html';
 
-export interface Stat {
+interface Stat {
   /** Nome do símbolo no sprite, sem o prefixo `i-`. */
   icone: string;
   numero: number | string;

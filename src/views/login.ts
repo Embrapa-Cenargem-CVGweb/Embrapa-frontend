@@ -99,7 +99,7 @@ export function recarregarUsuarios(depoisDeSalvar = false): Promise<void> {
    Cadastro, exclusão e acesso
    =========================================================================== */
 
-export interface ResultadoCadastro {
+interface ResultadoCadastro {
   ok: boolean;
   erro?: string;
   usuario?: Usuario;
@@ -132,7 +132,7 @@ function nomeDoEmail(email: string): string {
  * Não há usuário/nick: a pessoa entra só com o e-mail. O cargo é obrigatório e
  * também decide o acesso (Administrador = adm do sistema).
  */
-export interface DadosNovoUsuario {
+interface DadosNovoUsuario {
   /** Identificador interno (coluna `matricula` na API). */
   matricula?: string;
   cargoId: number | null;
@@ -225,7 +225,7 @@ export async function editarUsuario(
   }
 }
 
-export interface ResultadoExclusao {
+interface ResultadoExclusao {
   ok: boolean;
   erro?: string;
   eraEuMesmo?: boolean;

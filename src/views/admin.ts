@@ -319,9 +319,8 @@ function opcoesSituacao(atual: EstufaSituacao): string {
 /* ===========================================================================
    Cargos
 
-   A lista vem de /api/cargos (CargoSeeder). Antes o formulário de usuário não
-   tinha o campo, então toda pessoa era cadastrada sem cargo e a coluna Cargo
-   da tabela vivia em "—".
+   A lista vem de /api/cargos (CargoSeeder) e alimenta o campo Cargo do
+   formulário de usuário.
    =========================================================================== */
 
 async function garantirCargos(): Promise<CargoApi[]> {
@@ -594,7 +593,7 @@ let sugestoesVisiveis: string[] = [];
 let sugestaoAtiva = -1;
 
 /** Abre o formulário. Com `id`, já carrega o cadastro daquela estufa. */
-export function abrirEspaco(id?: string): void {
+function abrirEspaco(id?: string): void {
   espacoEmEdicao = null;
   sugestoesVisiveis = [];
   sugestaoAtiva = -1;

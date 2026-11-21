@@ -69,8 +69,7 @@ const NO_FUSO = new Intl.DateTimeFormat('pt-BR', {
  *
  * Quando a data vem com fuso ("2026-11-12T21:53:00.000000Z", o padrão do
  * Laravel ao serializar datas de model), ela é convertida para o horário de
- * Brasília. Antes o "Z" era ignorado e os Logs mostravam a hora em UTC,
- * três horas adiantada.
+ * Brasília, para os Logs não mostrarem a hora em UTC (três horas adiantada).
  */
 export function dataHoraBR(iso: string): string {
   if (!iso) return '—';
@@ -132,8 +131,8 @@ export function capacidade(n: number, unidade: UnidadeCapacidade): string {
 }
 
 /**
- * "10 vasos livres" — o que a tabela e a ficha mostram. Antes era "10 de 20
- * vasos livres": o "de 20" confundia sobre o que ainda dá para usar.
+ * "10 vasos livres" — o que a tabela e a ficha mostram. Sem o total ("de 20"),
+ * que confunde sobre o que ainda dá para usar.
  */
 export function ocupacaoResumo(
   disponivel: number,

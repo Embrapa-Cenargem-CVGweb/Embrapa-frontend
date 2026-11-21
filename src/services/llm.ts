@@ -3,9 +3,8 @@
  *
  * Este módulo NÃO fala com a Groq. Ele fala com `POST /api/assistente` do
  * próprio back-end Laravel, que guarda a chave da LLM e monta o prompt a
- * partir do banco. Antes a chave vinha de `VITE_GROQ_API_KEY`, e tudo que
- * começa com `VITE_` entra no JavaScript publicado: qualquer visitante abria o
- * DevTools e copiava a chave.
+ * partir do banco. A chave nunca fica no front: tudo que começa com `VITE_`
+ * entra no JavaScript publicado, e qualquer visitante a copiaria pelo DevTools.
  *
  * O que vai daqui para o servidor é só a conversa (papel + texto). Regras do
  * assistente, estado das estufas e escolha do modelo são responsabilidade do

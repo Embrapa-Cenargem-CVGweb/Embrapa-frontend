@@ -1034,7 +1034,7 @@ function itemDeReserva(r: ReservaDoCalendario): string {
     </li>`;
 }
 
-export function abrirDia(casaId: number, dia: string): void {
+function abrirDia(casaId: number, dia: string): void {
   const linha = linhas.find((l) => l.casa.id === casaId);
   if (!linha || !dados) return;
 
