@@ -686,7 +686,8 @@ function ligarFormularios(): void {
   const reconsultar = debounce(() => void consultarDisponibilidade(), 400);
   el('reservar-unidades')?.addEventListener('input', (ev) => {
     const alvo = ev.target;
-    if (alvo instanceof HTMLInputElement && alvo.hasAttribute('data-unidade-quantidade')) reconsultar();
+    if (alvo instanceof HTMLInputElement
+      && (alvo.hasAttribute('data-unidade-quantidade') || alvo.hasAttribute('data-tamanho-cm'))) reconsultar();
   });
 
   el<HTMLFormElement>('form-novo-usuario')?.addEventListener('submit', (ev) => {

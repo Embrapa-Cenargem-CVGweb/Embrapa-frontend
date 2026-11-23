@@ -20,9 +20,9 @@ import {
 } from '../data/estufas';
 import type { Estufa, UnidadeCapacidade } from '../types';
 import { dadosMudaram } from '../lib/bus';
-import { el, qs, setText, show } from '../lib/dom';
+import { el, qs, qsa, setText, show } from '../lib/dom';
 import { html, icone, juntar, raw } from '../lib/html';
-import { capacidade, dataBR, hojeISO, ocupacaoResumo, plural, statusPill, temperaturaTexto } from '../lib/format';
+import { capacidade, dataBR, hojeISO, numeroBR, ocupacaoResumo, plural, statusPill, temperaturaTexto } from '../lib/format';
 import { abrirModal, confirmar, fecharModal, fecharTodosModais, trocarModal } from '../lib/modal';
 import { aviso } from '../lib/toast';
 import {
@@ -392,6 +392,8 @@ export function guardarRascunhoDaReserva(): void {
 
   const campos: Record<string, string> = {};
   for (const id of CAMPOS_RASCUNHO) campos[id] = valor(id);
+  // Quantidade de cada tamanho de vaso: os campos variam com a estufa.
+  for (const campo of camposDeTamanho()) campos[campo.id] = campo.value.trim();
 
   // Formulário vazio não vira rascunho: senão abrir e fechar já deixava lixo.
   const temAlgo = CAMPOS_RASCUNHO.some((id) => {
@@ -402,7 +404,7 @@ export function guardarRascunhoDaReserva(): void {
     }
     if (id.startsWith('reservar-quantidade')) return v !== '' && v !== '1';
     return v !== '';
-  });
+  }) || camposDeTamanho().some((campo) => (Number.parseInt(campo.value, 10) || 0) > 0);
 
   const mapa = lerRascunhos();
   if (temAlgo) mapa[espacoDaReserva] = { em: Date.now(), campos };
@@ -439,6 +441,14 @@ function restaurarRascunho(estufaId: string): boolean {
     else campo.value = guardado;
     // Select cujas opções ainda não chegaram: guarda para pintarProjetos.
     if (campo instanceof HTMLSelectElement) campo.dataset.desejado = guardado;
+    restaurou = true;
+  }
+
+  for (const [id, guardado] of Object.entries(rascunho.campos)) {
+    if (!id.startsWith('reservar-vaso-') || !guardado) continue;
+    const campo = el<HTMLInputElement>(id);
+    if (!campo) continue;
+    campo.value = guardado;
     restaurou = true;
   }
 
@@ -513,6 +523,67 @@ function campoDaQuantidade(unidade: UnidadeCapacidade): HTMLInputElement | null 
   return qs<HTMLInputElement>(`[data-unidade-quantidade="${unidade}"]`, el('reservar-unidades') ?? document);
 }
 
+/* ---------------------------------------------------------------------------
+   Vasos por tamanho
+
+   A estufa cadastra os vasos por tamanho ("6 de 5 cm · 8 de 10 cm"). Com mais
+   de um tamanho, a linha dos vasos mostra cada um com quanto sobra no período
+   e a pessoa diz quantos quer de cada. Com um tamanho só não há o que
+   escolher: a API grava esse tamanho na reserva.
+   ------------------------------------------------------------------------ */
+
+/** Tamanhos de vaso que se escolhem nesta estufa: só numa estufa de vasos com lista. */
+function tamanhosDaEstufa(estufa: Estufa): { tamanho_cm: number; quantidade: number }[] {
+  return estufa.unidade === 'VASO' ? (estufa.vasos ?? []).filter((v) => v.tamanho_cm > 0 && v.quantidade > 0) : [];
+}
+
+/** A reserva de vasos desta estufa pede o tamanho? */
+function escolheTamanho(estufa: Estufa): boolean {
+  return tamanhosDaEstufa(estufa).length > 1;
+}
+
+/** "10" ou "7.5" — id do campo e valor que vai para a API. */
+function chaveDoTamanho(tamanho: number): string {
+  return String(tamanho).replace(/[^0-9]/g, '_');
+}
+
+function camposDeTamanho(): HTMLInputElement[] {
+  return qsa<HTMLInputElement>('[data-tamanho-cm]', el('reservar-unidades') ?? document);
+}
+
+/** Quantos vasos de cada tamanho a pessoa pediu (só os maiores que zero). */
+function vasosPedidos(): { tamanho_cm: number; quantidade: number; campo: HTMLInputElement }[] {
+  return camposDeTamanho()
+    .map((campo) => ({
+      tamanho_cm: Number(campo.dataset.tamanhoCm),
+      quantidade: Number.parseInt(campo.value, 10) || 0,
+      campo,
+    }))
+    .filter((v) => v.quantidade > 0);
+}
+
+function linhasDeTamanho(estufa: Estufa, ativa: boolean): string {
+  return html`
+    <ul class="reserva-tamanhos" aria-label="Vasos por tamanho">
+      ${raw(juntar(tamanhosDaEstufa(estufa).map((v) => {
+        const id = `reservar-vaso-${chaveDoTamanho(v.tamanho_cm)}`;
+        return html`
+          <li class="reserva-tamanho">
+            <label class="reserva-tamanho__texto" for="${id}">
+              <strong>Vasos de ${numeroBR(v.tamanho_cm)} cm</strong>
+              <span data-tamanho-livre="${String(v.tamanho_cm)}">${plural(v.quantidade, 'vaso', 'vasos')} na estufa</span>
+            </label>
+            <div class="field__inline reserva-unidade__quantidade">
+              <input class="input input--numero" type="number" id="${id}" data-tamanho-cm="${String(v.tamanho_cm)}"
+                     min="0" max="${String(v.quantidade)}" step="1" value="0"
+                     aria-describedby="reservar-quantidade-ajuda" ${raw(ativa ? '' : 'disabled')} />
+              <span class="field__sufixo">vasos</span>
+            </div>
+          </li>`;
+      })))}
+    </ul>`;
+}
+
 function unidadeMarcada(unidade: UnidadeCapacidade): boolean {
   const estufa = espacoDaReserva ? ESTUFAS[espacoDaReserva] : null;
   if (!estufa) return false;
@@ -545,12 +616,17 @@ function pintarUnidades(estufa: Estufa, unidadeInicial: UnidadeCapacidade): void
     const capacidade = estufa.capacidadePor[u] ?? 0;
     const nome = u === 'BANCADA' ? 'bancadas' : 'vasos';
     const nomeNoSingular = u === 'BANCADA' ? 'bancada' : 'vaso';
-    const titulo = u === 'BANCADA' ? 'Bancadas' : 'Vasos';
+    const tamanhos = u === 'VASO' ? tamanhosDaEstufa(estufa) : [];
+    const porTamanho = tamanhos.length > 1;
+    // Um tamanho só: ele aparece no título, sem campo a mais para escolher.
+    const titulo = u === 'BANCADA'
+      ? 'Bancadas'
+      : tamanhos.length === 1 ? `Vasos de ${numeroBR(tamanhos[0].tamanho_cm)} cm` : 'Vasos';
     const checkId = `reservar-selecionar-${chaveDaUnidade(u)}`;
     const quantidadeId = idDaQuantidade(indice);
     const sufixoId = indice === 0 ? 'reservar-unidade' : 'reservar-unidade-extra';
     return html`
-      <div class="reserva-unidade" data-unidade-linha="${u}" data-selecionada="${String(selecionada)}">
+      <div class="reserva-unidade${porTamanho ? ' reserva-unidade--tamanhos' : ''}" data-unidade-linha="${u}" data-selecionada="${String(selecionada)}">
         ${raw(multipla
           ? html`<label class="reserva-unidade__opcao" for="${checkId}">
               <input type="checkbox" id="${checkId}" data-action="reservar-unidade" data-unidade="${u}"
@@ -563,14 +639,16 @@ function pintarUnidades(estufa: Estufa, unidadeInicial: UnidadeCapacidade): void
           : html`<div class="reserva-unidade__opcao">
               <span class="reserva-unidade__texto"><strong>${titulo}</strong><span>${livre} ${livre === 1 ? nomeNoSingular : nome} ${livre === 1 ? 'livre' : 'livres'} hoje</span></span>
             </div>`)}
-        <div class="field__inline reserva-unidade__quantidade">
+        ${raw(porTamanho
+          ? linhasDeTamanho(estufa, !multipla || selecionada)
+          : html`<div class="field__inline reserva-unidade__quantidade">
           <label class="sr-only" for="${quantidadeId}">Quantidade de ${nome}</label>
           <input class="input input--numero" type="number" id="${quantidadeId}" data-unidade-quantidade="${u}"
                  min="1" max="${String(Math.max(1, livre))}" step="1" value="1" required
                  aria-describedby="reservar-quantidade-ajuda"
                  ${raw(multipla && !selecionada ? 'disabled' : '')} />
           <span class="field__sufixo" id="${sufixoId}">${nome}</span>
-        </div>
+        </div>`)}
       </div>`;
   }));
 }
@@ -581,7 +659,9 @@ function sincronizarLinhasDeUnidade(estufa: Estufa): void {
     const selecionada = estufa.unidades.length === 1 || Boolean(check?.checked);
     const linha = qs<HTMLElement>(`[data-unidade-linha="${unidade}"]`, el('reservar-unidades') ?? document);
     const quantidade = campoDaQuantidade(unidade);
-    if (quantidade) quantidade.disabled = estufa.unidades.length > 1 && !selecionada;
+    const desligada = estufa.unidades.length > 1 && !selecionada;
+    if (quantidade) quantidade.disabled = desligada;
+    if (unidade === 'VASO') for (const campo of camposDeTamanho()) campo.disabled = desligada;
     linha?.setAttribute('data-selecionada', String(selecionada));
   }
 }
@@ -743,6 +823,8 @@ export async function consultarDisponibilidade(): Promise<void> {
     }
 
     const respostas = await Promise.all(escolhidas.map(async (unidade) => {
+      if (unidade === 'VASO' && escolheTamanho(estufa)) return vasosPorTamanhoNoPeriodo(casaId, inicio, fim);
+
       const quantidade = campoDaQuantidade(unidade);
       const resposta = await getDisponibilidade(casaId, {
         de: inicio,
@@ -751,17 +833,60 @@ export async function consultarDisponibilidade(): Promise<void> {
         unidade,
       });
       if (quantidade) quantidade.max = String(Math.max(1, resposta.disponivel));
-      return { unidade, resposta };
+      return { mensagem: `${nomeDaUnidade(unidade)}: ${resposta.mensagem}`, cabe: resposta.cabe !== false };
     }));
 
     mostrarAviso(
-      respostas.map(({ unidade, resposta }) => `${nomeDaUnidade(unidade)}: ${resposta.mensagem}`).join(' '),
-      respostas.some(({ resposta }) => resposta.cabe === false) ? 'erro' : 'ok',
+      respostas.map((r) => r.mensagem).join(' '),
+      respostas.some((r) => !r.cabe) ? 'erro' : 'ok',
     );
   } catch (erro) {
     // Falha de rede aqui não impede reservar: o back-end confere de novo.
     console.warn('[CVGWeb] não foi possível consultar a disponibilidade:', erro);
   }
+}
+
+/**
+ * Quanto sobra de cada tamanho de vaso no período: atualiza a linha de cada
+ * tamanho ("4 livres no período") e o limite do campo, e diz se o pedido cabe
+ * — por tamanho e no total, que a reserva de vasos sem tamanho também ocupa.
+ */
+async function vasosPorTamanhoNoPeriodo(
+  casaId: number,
+  inicio: string,
+  fim: string,
+): Promise<{ mensagem: string; cabe: boolean }> {
+  const resposta = await getDisponibilidade(casaId, { de: inicio, ate: fim, unidade: 'VASO' });
+  const livres = new Map((resposta.por_tamanho ?? []).map((t) => [Number(t.tamanho_cm), t]));
+
+  for (const campo of camposDeTamanho()) {
+    const tamanho = Number(campo.dataset.tamanhoCm);
+    const situacao = livres.get(tamanho);
+    if (!situacao) continue;
+    campo.max = String(situacao.livre);
+    const rotulo = qs<HTMLElement>(`[data-tamanho-livre="${campo.dataset.tamanhoCm}"]`, el('reservar-unidades') ?? document);
+    if (rotulo) {
+      rotulo.textContent = `${situacao.livre} de ${situacao.capacidade} ${situacao.livre === 1 ? 'livre' : 'livres'} no período`;
+    }
+  }
+
+  const pedidos = vasosPedidos();
+  const problemas = pedidos
+    .filter((p) => p.quantidade > (livres.get(p.tamanho_cm)?.livre ?? 0))
+    .map((p) => {
+      const livre = livres.get(p.tamanho_cm)?.livre ?? 0;
+      return `de ${numeroBR(p.tamanho_cm)} cm só ${livre === 1 ? 'sobra 1' : `sobram ${livre}`} no período`;
+    });
+  const total = pedidos.reduce((soma, p) => soma + p.quantidade, 0);
+  if (!problemas.length && total > resposta.disponivel) {
+    problemas.push(`no total só ${resposta.disponivel === 1 ? 'sobra 1' : `sobram ${resposta.disponivel}`} no período`);
+  }
+
+  if (problemas.length) return { mensagem: `Vasos: não cabe — ${problemas.join('; ')}.`, cabe: false };
+  if (!pedidos.length) return { mensagem: 'Vasos: diga quantos quer de cada tamanho.', cabe: true };
+
+  const pedido = pedidos.map((p) => `${p.quantidade} de ${numeroBR(p.tamanho_cm)} cm`).join(' e ');
+  return { mensagem: `Vasos: ${pedido} — cabe no período.`, cabe: true };
 }
 
 export async function confirmarReserva(): Promise<void> {
@@ -774,10 +899,18 @@ export async function confirmarReserva(): Promise<void> {
   const fim = valor('reservar-data-fim');
   const projeto = valor('reservar-projeto');
   const finalidade = valor('reservar-finalidade');
-  const itens = unidadesMarcadas().map((unidade) => ({
-    unidade,
-    quantidade: Number.parseInt(campoDaQuantidade(unidade)?.value ?? '', 10) || 0,
-  }));
+  const tamanhos = tamanhosDaEstufa(estufa);
+  const itens: DadosReserva['itens'] = unidadesMarcadas().flatMap((unidade): DadosReserva['itens'] => {
+    // Vários tamanhos: uma reserva por tamanho pedido.
+    if (unidade === 'VASO' && tamanhos.length > 1) {
+      return vasosPedidos().map((v) => ({ unidade, tamanho_cm: v.tamanho_cm, quantidade: v.quantidade }));
+    }
+    return [{
+      unidade,
+      tamanho_cm: unidade === 'VASO' && tamanhos.length === 1 ? tamanhos[0].tamanho_cm : null,
+      quantidade: Number.parseInt(campoDaQuantidade(unidade)?.value ?? '', 10) || 0,
+    }];
+  });
 
   if (!inicio || !fim || !finalidade) {
     aviso('Preencha o período e a finalidade.', 'error');
@@ -798,6 +931,15 @@ export async function confirmarReserva(): Promise<void> {
     return;
   }
   campoProjeto?.removeAttribute('aria-invalid');
+
+  if (unidadesMarcadas().includes('VASO') && tamanhos.length > 1 && !vasosPedidos().length) {
+    const primeiro = camposDeTamanho()[0];
+    primeiro?.setAttribute('aria-invalid', 'true');
+    primeiro?.focus();
+    aviso('Diga quantos vasos você quer de cada tamanho.', 'error');
+    return;
+  }
+  for (const campo of camposDeTamanho()) campo.removeAttribute('aria-invalid');
 
   if (!itens.length) {
     aviso('Marque vasos, bancadas ou os dois para continuar.', 'error');
@@ -858,7 +1000,7 @@ interface DadosReserva {
   fim: string;
   projeto: string;
   finalidade: string;
-  itens: { unidade: UnidadeCapacidade; quantidade: number }[];
+  itens: { unidade: UnidadeCapacidade; quantidade: number; tamanho_cm?: number | null }[];
 }
 
 /** Grava a reserva no banco e recarrega o estado do que a API respondeu. */
@@ -902,7 +1044,7 @@ export function verReserva(id: string): void {
   setText('ver-reserva-fim', dataBR(reserva.dataFim));
   setText(
     'ver-reserva-quantidade',
-    capacidade(reserva.quantidade, reserva.unidade),
+    capacidade(reserva.quantidade, reserva.unidade, reserva.tamanhoCm),
   );
   setText('ver-reserva-projeto', reserva.projeto || '—');
   setText('ver-reserva-finalidade', reserva.finalidade || '—');
@@ -1001,7 +1143,10 @@ export function abrirEditarReserva(codigo: string): void {
     'editar-reserva-capacidade',
     estufa ? capacidade(estufa.capacidadePor[reserva.unidade] ?? 0, reserva.unidade) : '—',
   );
-  setText('editar-reserva-unidade', nomeDaUnidade(reserva.unidade));
+  setText(
+    'editar-reserva-unidade',
+    reserva.unidade === 'VASO' && reserva.tamanhoCm ? `vasos de ${numeroBR(reserva.tamanhoCm)} cm` : nomeDaUnidade(reserva.unidade),
+  );
 
   preencher('editar-reserva-inicio', reserva.data);
   preencher('editar-reserva-fim', reserva.dataFim);
@@ -1062,6 +1207,7 @@ export async function consultarDisponibilidadeDaEdicao(): Promise<void> {
       quantidade: numero('editar-reserva-quantidade') || undefined,
       ignorarReserva: real,
       unidade: reserva.unidade,
+      tamanhoCm: reserva.tamanhoCm,
     });
 
     const campo = el<HTMLInputElement>('editar-reserva-quantidade');

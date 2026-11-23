@@ -689,6 +689,15 @@ function textoDoValor(valor: unknown): string {
 
   if (typeof valor === 'string') {
     if (VALOR_ROTULO[valor]) return VALOR_ROTULO[valor];
+    // Campo JSON do banco (a lista de vasos por tamanho) chega como texto:
+    // '[{"tamanho_cm":10,"quantidade":4}]'. Lido, cai na formatação de lista.
+    if (/^\s*[[{]/.test(valor)) {
+      try {
+        return textoDoValor(JSON.parse(valor));
+      } catch {
+        // Não era JSON: segue como texto comum.
+      }
+    }
     // Data ou data e hora do banco: vai para o formato das outras telas.
     if (/^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2})/.test(valor)) return dataHoraBR(valor);
     if (/^\d{4}-\d{2}-\d{2}$/.test(valor)) return dataCurta(valor);

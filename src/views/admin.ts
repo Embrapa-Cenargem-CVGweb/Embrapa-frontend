@@ -186,7 +186,7 @@ export function verReservasDoEspaco(id: string, pessoa?: string): void {
             <span class="cal-reserva__texto">
               <span class="cal-reserva__titulo">${projeto || 'Reserva sem projeto'}</span>
               <span class="cal-reserva__meta">
-                ${capacidade(r.quantidade, r.unidade)} · ${dataBR(r.data)} a ${dataBR(r.dataFim)}
+                ${capacidade(r.quantidade, r.unidade, r.tamanhoCm)} · ${dataBR(r.data)} a ${dataBR(r.dataFim)}
                 ${raw(pessoa ? '' : html` · ${nomeDoResponsavel(r)}`)}
               </span>
               ${raw(r.finalidade ? html`<span class="cal-reserva__meta">${r.finalidade}</span>` : '')}
@@ -1115,7 +1115,7 @@ function linhaDeReserva(r: Reserva): string {
           ? html`<span class="who">${avatar(r.pesquisador)}${r.pesquisador}</span>`
           : html`<span class="table__muted">não informado</span>`)}
       </td>
-      <td data-label="Quantidade">${capacidade(r.quantidade, r.unidade)}</td>
+      <td data-label="Quantidade">${capacidade(r.quantidade, r.unidade, r.tamanhoCm)}</td>
       <td data-label="Projeto" class="table__truncate" title="${r.projeto}">
         ${raw(r.projeto ? html`${r.projeto}` : html`<span class="table__muted">&mdash;</span>`)}
       </td>
@@ -1194,7 +1194,7 @@ export async function cancelarReserva(id: string): Promise<void> {
     titulo: 'Cancelar esta reserva?',
     mensagem: html`
       A reserva <strong>${reserva.id}</strong> de ${nome}
-      (${capacidade(reserva.quantidade, reserva.unidade)}, a partir de
+      (${capacidade(reserva.quantidade, reserva.unidade, reserva.tamanhoCm)}, a partir de
       ${dataBR(reserva.data)}) sai da agenda e a capacidade volta a ficar
       disponível. Não é possível desfazer.`,
     icone: 'calendar-x',

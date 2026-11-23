@@ -671,17 +671,49 @@ function enquadrarFoto(id: string): void {
   quadro.style.backgroundPosition = `${posicao(area.cx, ampliacao)}% ${posicao(area.cy, ampliacaoY)}%`;
 }
 
+/**
+ * Situação que a administração escolheu e que tira o espaço do uso normal
+ * (ocupado, reservado, em manutenção, inativo), como a ficha a escreve. null
+ * quando o espaço está disponível e quem manda é a ocupação das reservas.
+ */
+function bloqueioDaAdministracao(estufa: Estufa): string | null {
+  switch (estufa.situacao) {
+    case 'ATIVA': return null;
+    case 'OCUPADA': return 'Ocupada pela administração';
+    case 'RESERVADA': return 'Reservada pela administração';
+    case 'MANUTENCAO': return 'Em manutenção';
+    case 'INATIVA': return 'Inativa';
+    default: return statusInfo(estufa.status).label;
+  }
+}
+
+/**
+ * Medidor de um espaço bloqueado pela administração: nada fica disponível,
+ * tenha ou não reserva hoje. Sem isto a Estufa 41, marcada como ocupada e sem
+ * reserva cobrindo o dia, dizia "4 disponíveis" ao lado da pill "Ocupada".
+ */
+function pintarMedidorBloqueado(prefixo: string, total: number, rotulo: string): void {
+  const arco = document.getElementById(`${prefixo}-arco`);
+  setText(`${prefixo}-capacidade`, `${total}/${total}`);
+  setText(`${prefixo}-em-uso`, rotulo);
+  setText(`${prefixo}-disponiveis`, '0 disponíveis');
+  arco?.setAttribute('stroke-dasharray', '100 100');
+  arco?.toggleAttribute('hidden', false);
+}
+
 function preencherCapacidade(estufa: Estufa, id: string): void {
   const unidade = estufa.unidade === 'VASO' ? 'vasos' : 'bancadas';
   // "Hoje" no título: o número é a ocupação do dia, não a soma de tudo o que
   // está reservado para as próximas semanas.
   setText('painel-capacidade-titulo', `Capacidade hoje (${unidade})`);
+  const bloqueio = bloqueioDaAdministracao(estufa);
 
   // Reserva que ainda vai começar não entra no "em uso hoje". Sem dizer isso,
   // quem reservou 10 vasos para a semana que vem via "1 em uso" e achava que o
   // pedido não tinha sido contado. A linha avisa o dia mais cheio pela frente.
+  // Espaço bloqueado já aparece todo tomado: a linha não acrescenta nada.
   const pico = picoDeUso(id, estufa.unidade);
-  const sobeDepois = estufa.capacidadeTotal > 0 && pico.tomado > estufa.ocupado;
+  const sobeDepois = !bloqueio && estufa.capacidadeTotal > 0 && pico.tomado > estufa.ocupado;
   show(el('painel-pico-linha'), sobeDepois);
   if (sobeDepois) {
     const lotada = pico.tomado >= estufa.capacidadeTotal;
@@ -699,15 +731,19 @@ function preencherCapacidade(estufa: Estufa, id: string): void {
   show(painelSecundario, Boolean(secundario && totalSecundario > 0));
   if (secundario && totalSecundario > 0) {
     const nomeSecundario = secundario === 'VASO' ? 'vasos' : 'bancadas';
-    const ocupadoSecundario = Math.min(totalSecundario, totalSecundario - (estufa.livrePor[secundario] ?? totalSecundario));
-    const livreSecundario = estufa.livrePor[secundario] ?? totalSecundario;
-    const arcoSecundario = document.getElementById('painel-secundario-arco');
     setText('painel-secundario-titulo', `Capacidade hoje (${nomeSecundario})`);
-    setText('painel-secundario-capacidade', `${ocupadoSecundario}/${totalSecundario}`);
-    setText('painel-secundario-em-uso', `${ocupadoSecundario} em uso`);
-    setText('painel-secundario-disponiveis', `${livreSecundario} ${livreSecundario === 1 ? 'disponível' : 'disponíveis'}`);
-    arcoSecundario?.setAttribute('stroke-dasharray', `${(ocupadoSecundario / totalSecundario) * 100} 100`);
-    arcoSecundario?.toggleAttribute('hidden', ocupadoSecundario === 0);
+    if (bloqueio) {
+      pintarMedidorBloqueado('painel-secundario', totalSecundario, bloqueio);
+    } else {
+      const ocupadoSecundario = Math.min(totalSecundario, totalSecundario - (estufa.livrePor[secundario] ?? totalSecundario));
+      const livreSecundario = estufa.livrePor[secundario] ?? totalSecundario;
+      const arcoSecundario = document.getElementById('painel-secundario-arco');
+      setText('painel-secundario-capacidade', `${ocupadoSecundario}/${totalSecundario}`);
+      setText('painel-secundario-em-uso', `${ocupadoSecundario} em uso`);
+      setText('painel-secundario-disponiveis', `${livreSecundario} ${livreSecundario === 1 ? 'disponível' : 'disponíveis'}`);
+      arcoSecundario?.setAttribute('stroke-dasharray', `${(ocupadoSecundario / totalSecundario) * 100} 100`);
+      arcoSecundario?.toggleAttribute('hidden', ocupadoSecundario === 0);
+    }
   }
 
   const arco = document.getElementById('painel-arco');
@@ -719,6 +755,11 @@ function preencherCapacidade(estufa: Estufa, id: string): void {
     setText('painel-disponiveis', 'cadastrada');
     arco?.setAttribute('stroke-dasharray', '0 100');
     arco?.toggleAttribute('hidden', true);
+    return;
+  }
+
+  if (bloqueio) {
+    pintarMedidorBloqueado('painel', total, bloqueio);
     return;
   }
 
@@ -746,7 +787,7 @@ function preencherProximas(id: string): void {
         <span class="booking__tile">${icone('calendar-days')}</span>
         <span class="booking__text">
           <span class="booking__title">${reserva.id}${reserva.projeto ? ` — ${reserva.projeto}` : ''}</span>
-          <span class="booking__meta">${capacidade(reserva.quantidade, reserva.unidade)}${reserva.pesquisador ? ` · ${reserva.pesquisador}` : ''}</span>
+          <span class="booking__meta">${capacidade(reserva.quantidade, reserva.unidade, reserva.tamanhoCm)}${reserva.pesquisador ? ` · ${reserva.pesquisador}` : ''}</span>
         </span>
         <span class="booking__side">
           ${pillDaReserva(reserva)}
@@ -802,10 +843,29 @@ function preencherPainel(id: string): void {
   const reserva = atuais[0];
   const outras = atuais.length - 1;
   const mais = outras > 0 ? ` (+${outras})` : '';
+  const bloqueio = bloqueioDaAdministracao(estufa);
 
-  setText('painel-projeto', reserva ? `${projetoDa(reserva)}${mais}` : 'Sem ocupação hoje');
-  setText('painel-responsavel', reserva?.pesquisador?.trim() || '—');
-  setText('painel-periodo', reserva ? `${dataBR(reserva.data)} a ${dataBR(reserva.dataFim)}` : '—');
+  if (reserva) {
+    setText('painel-projeto', `${projetoDa(reserva)}${mais}`);
+    setText('painel-responsavel', reserva.pesquisador?.trim() || '—');
+    setText('painel-periodo', `${dataBR(reserva.data)} a ${dataBR(reserva.dataFim)}`);
+  } else if (bloqueio) {
+    // Bloqueada pela administração sem reserva cobrindo hoje: quem responde
+    // pelo espaço é quem o pôs assim. "Sem ocupação hoje" ao lado da pill
+    // "Ocupada" era a ficha se contradizendo.
+    setText('painel-projeto', bloqueio);
+    setText('painel-responsavel', estufa.situacaoPor || 'Administração');
+    setText('painel-periodo', estufa.situacaoEm ? `Desde ${dataBR(estufa.situacaoEm)}` : '—');
+  } else {
+    setText('painel-projeto', 'Sem ocupação hoje');
+    setText('painel-responsavel', '—');
+    setText('painel-periodo', '—');
+  }
+
+  // O motivo do bloqueio fica na ficha, não só no recado do botão.
+  const motivo = bloqueio ? estufa.motivo.trim() : '';
+  show(el('painel-motivo-linha'), Boolean(motivo));
+  setText('painel-motivo', motivo);
 
   preencherProximas(id);
   configurarAcao(estufa, id, reserva?.id);
@@ -862,8 +922,9 @@ function configurarAcao(estufa: Estufa, id: string, reservaId?: string): void {
     return;
   }
 
-  // Fora de uso: o motivo que a administração deixou explica por que não dá.
-  mostrarImpedimento(estufa.situacao !== 'ATIVA' && estufa.motivo ? `Motivo: ${estufa.motivo}` : null);
+  // Fora de uso: o motivo que a administração deixou já está na linha
+  // "Motivo" da ficha.
+  mostrarImpedimento(null);
 
   if (reservaId && reservaVisivel(reservaId)) {
     botao.dataset.action = 'ver-reserva';

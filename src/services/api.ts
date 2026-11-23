@@ -235,10 +235,11 @@ export function getFuncionarios(): Promise<any> {
  */
 export function getDisponibilidade(
   casaId: number,
-  opcoes: { de: string; ate: string; quantidade?: number; ignorarReserva?: number; unidade?: string },
+  opcoes: { de: string; ate: string; quantidade?: number; ignorarReserva?: number; unidade?: string; tamanhoCm?: number | null },
 ): Promise<Disponibilidade> {
   const busca = new URLSearchParams({ de: opcoes.de, ate: opcoes.ate });
   if (opcoes.unidade) busca.set('unidade', opcoes.unidade);
+  if (opcoes.tamanhoCm) busca.set('tamanho_cm', String(opcoes.tamanhoCm));
   if (opcoes.quantidade) busca.set('quantidade', String(opcoes.quantidade));
   if (opcoes.ignorarReserva) busca.set('ignorar_reserva', String(opcoes.ignorarReserva));
 
@@ -256,6 +257,8 @@ export interface ReservaDoCalendario {
   fim: string;
   quantidade: number;
   unidade: 'VASO' | 'BANCADA';
+  /** Tamanho dos vasos em cm; null em bancadas ou sem tamanho escolhido. */
+  tamanho_cm?: number | null;
   status: 'ATIVA' | 'PENDENTE';
   /** Título do projeto. */
   projeto?: string | null;
@@ -300,7 +303,8 @@ export function getCalendario(de: string, ate: string): Promise<CalendarioOcupac
 
 interface NovaReservaEmLote {
   casa_vegetacao_id: number;
-  itens: { unidade: 'VASO' | 'BANCADA'; quantidade: number }[];
+  /** Um item por unidade; nos vasos, um por tamanho escolhido. */
+  itens: { unidade: 'VASO' | 'BANCADA'; quantidade: number; tamanho_cm?: number | null }[];
   data_inicio: string;
   data_fim: string;
   finalidade: string;

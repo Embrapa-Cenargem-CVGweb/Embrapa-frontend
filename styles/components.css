@@ -679,8 +679,50 @@
   background: var(--surface-2);
 }
 
+/* Vasos de vários tamanhos: a linha dos vasos ganha uma lista, um campo por
+   tamanho, embaixo do título. */
+.reserva-unidade--tamanhos {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.reserva-tamanhos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0 0 0 1.5rem;
+  list-style: none;
+}
+
+.reserva-tamanho {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s-3);
+  align-items: center;
+  padding-top: var(--s-2);
+  border-top: 1px solid var(--line);
+}
+
+.reserva-tamanho__texto {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
+}
+
+.reserva-tamanho__texto strong {
+  font-weight: var(--fw-semibold);
+  color: var(--fg-2);
+}
+
 @media (width <= 34rem) {
   .reserva-unidade {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .reserva-tamanho {
     grid-template-columns: minmax(0, 1fr);
   }
 

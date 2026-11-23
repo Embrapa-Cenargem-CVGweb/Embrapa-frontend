@@ -560,7 +560,7 @@ function textoDaBarra(r: ReservaDoCalendario, dias: number, continuaAntes: boole
 
 function rotuloDaBarra(linha: Linha, r: ReservaDoCalendario): string {
   return `${codigoDaReserva(r.id)}, ${r.projeto ?? r.finalidade ?? 'reserva'}: `
-    + `${capacidade(r.quantidade, unidadeDe(r))} na ${nomeDaCasa(linha.casa)}, `
+    + `${capacidade(r.quantidade, unidadeDe(r), r.tamanho_cm)} na ${nomeDaCasa(linha.casa)}, `
     + `de ${dataBR(r.inicio)} a ${dataBR(r.fim)}, ${r.status === 'PENDENTE' ? 'aguardando aprovação' : 'aprovada'}`;
 }
 
@@ -896,7 +896,7 @@ function abrirCartao(casaId: number, reservaId: number, origem: HTMLElement): vo
 
       <ul class="cal-card__dados">
         <li>${icone('calendar-days', 'ic ic--sm')}<span><strong>${diaCurto(r.inicio)} → ${diaCurto(r.fim)}</strong> · ${plural(dias, 'dia', 'dias')}</span></li>
-        <li>${icone('sprout', 'ic ic--sm')}<span><strong>${capacidade(r.quantidade, u)}</strong>${cap ? ` de ${cap} da estufa` : ''}</span></li>
+        <li>${icone('sprout', 'ic ic--sm')}<span><strong>${capacidade(r.quantidade, u, r.tamanho_cm)}</strong>${cap ? ` de ${cap} da estufa` : ''}</span></li>
         <li>${icone('user', 'ic ic--sm')}<span>Reservado por ${r.responsavel ?? 'responsável não informado'}</span></li>
         ${raw(r.finalidade && r.projeto ? html`<li>${icone('book-open', 'ic ic--sm')}<span>${r.finalidade}</span></li>` : '')}
       </ul>
@@ -1026,7 +1026,7 @@ function itemDeReserva(r: ReservaDoCalendario): string {
           ${raw(r.minha ? '<span class="cal-reserva__sua">sua</span>' : '')}
         </span>
         <span class="cal-reserva__meta">
-          ${capacidade(r.quantidade, u)} · ${r.responsavel ?? 'responsável não informado'}
+          ${capacidade(r.quantidade, u, r.tamanho_cm)} · ${r.responsavel ?? 'responsável não informado'}
           · ${dataBR(r.inicio)} a ${dataBR(r.fim)}
         </span>
       </span>

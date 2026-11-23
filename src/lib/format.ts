@@ -97,7 +97,7 @@ export function hojeISO(): string {
 }
 
 /** Número com vírgula e sem zero sobrando: 22.5 -> "22,5", 28 -> "28". */
-function numeroBR(n: number): string {
+export function numeroBR(n: number): string {
   return String(Math.round(n * 10) / 10).replace('.', ',');
 }
 
@@ -126,8 +126,10 @@ export function plural(n: number, singular: string, plural_: string): string {
 }
 
 /** "10 vasos" / "1 bancada", concordando com a unidade do espaço. */
-export function capacidade(n: number, unidade: UnidadeCapacidade): string {
-  return unidade === 'VASO' ? plural(n, 'vaso', 'vasos') : plural(n, 'bancada', 'bancadas');
+export function capacidade(n: number, unidade: UnidadeCapacidade, tamanhoCm?: number | null): string {
+  if (unidade !== 'VASO') return plural(n, 'bancada', 'bancadas');
+  const vasos = plural(n, 'vaso', 'vasos');
+  return tamanhoCm ? `${vasos} de ${numeroBR(tamanhoCm)} cm` : vasos;
 }
 
 /**

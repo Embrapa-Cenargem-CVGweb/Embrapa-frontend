@@ -70,6 +70,7 @@ interface CasaApi {
   temperatura_min?: number | null;
   temperatura_max?: number | null;
   motivo_situacao?: string | null;
+  situacao_definida?: { por?: string | null; em?: string | null } | null;
   obs?: string;
   status?: Estufa['situacao'];
   ativa?: boolean;
@@ -81,6 +82,7 @@ interface ReservaApi {
   casa_vegetacao_id: number;
   quantidade?: number;
   unidade?: UnidadeCapacidade;
+  tamanho_cm?: number | string | null;
   data_inicio?: string;
   data_fim?: string;
   projeto?: { codigo?: string; titulo?: string };
@@ -97,6 +99,12 @@ function statusDaReserva(bruto: string | undefined): Reserva['status'] {
   if (valor === 'cancelada') return 'cancelada';
   if (valor === 'pendente') return 'pendente';
   return 'ativa';
+}
+
+/** O decimal do banco pode chegar como texto ("10.0"): vira número, ou null. */
+function tamanhoDaApi(bruto: number | string | null | undefined): number | null {
+  const tamanho = Number(bruto);
+  return bruto !== null && bruto !== undefined && bruto !== '' && tamanho > 0 ? tamanho : null;
 }
 
 /** Ícone por tipo de espaço, como no inventário local. */
@@ -184,6 +192,8 @@ export async function carregarEstado(aoFalhar: 'avisar' | 'manter' = 'avisar'): 
         temperaturaMin: casa.temperatura_min ?? null,
         temperaturaMax: casa.temperatura_max ?? null,
         motivo: casa.motivo_situacao ?? '',
+        situacaoPor: casa.situacao_definida?.por?.trim() ?? '',
+        situacaoEm: casa.situacao_definida?.em ?? '',
       };
     });
 
@@ -200,6 +210,7 @@ export async function carregarEstado(aoFalhar: 'avisar' | 'manter' = 'avisar'): 
         quantidade: item.quantidade ?? 1,
         unidade: item.unidade
           ?? (chavePorId[item.casa_vegetacao_id] ? ESTUFAS[chavePorId[item.casa_vegetacao_id]].unidade : 'VASO'),
+        tamanhoCm: tamanhoDaApi(item.tamanho_cm),
         projeto: item.projeto?.codigo ?? String(item.projeto_id ?? ''),
         projetoTitulo: item.projeto?.titulo ?? '',
         finalidade: item.finalidade ?? '',
@@ -223,6 +234,7 @@ export async function carregarEstado(aoFalhar: 'avisar' | 'manter' = 'avisar'): 
             dataFim: r.fim,
             quantidade: r.quantidade,
             unidade: r.unidade === 'BANCADA' ? 'BANCADA' : 'VASO',
+            tamanhoCm: tamanhoDaApi(r.tamanho_cm),
             projeto: r.projeto_codigo ?? '',
             projetoTitulo: r.projeto ?? '',
             finalidade: r.finalidade ?? '',

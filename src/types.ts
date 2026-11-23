@@ -87,6 +87,10 @@ export interface Estufa {
   temperaturaMax: number | null;
   /** Por que está fora de uso (manutenção, inativa, bloqueada). Vazio se em uso. */
   motivo: string;
+  /** Quem pôs o espaço na situação atual, quando ela não é "Disponível". Vazio se a trilha não diz. */
+  situacaoPor: string;
+  /** Quando a situação atual foi definida, AAAA-MM-DD HH:MM:SS. Vazio se a trilha não diz. */
+  situacaoEm: string;
 }
 
 /** Espaços indexados pela posição no mapa (E01, E02, ...). */
@@ -103,6 +107,8 @@ export interface Reserva {
   quantidade: number;
   /** O que a reserva toma: vasos ou bancadas. */
   unidade: UnidadeCapacidade;
+  /** Tamanho dos vasos em cm ("3 vasos de 10 cm"). null em bancadas ou sem tamanho escolhido. */
+  tamanhoCm?: number | null;
   /** Código do projeto vinculado. */
   projeto: string;
   /** Título do projeto, quando a API o devolve junto. */
@@ -170,6 +176,10 @@ export interface Disponibilidade {
   unidades?: UnidadeCapacidade[];
   aceita_reserva: boolean;
   mensagem: string;
+  /** Tamanho consultado, quando a pergunta foi por um tamanho de vaso. */
+  tamanho_cm?: number | null;
+  /** Vasos de cada tamanho e quantos sobram deles no período. Vazio sem lista de vasos. */
+  por_tamanho?: { tamanho_cm: number; capacidade: number; livre: number }[];
   cabe?: boolean;
   faltam?: number;
   ocupantes: {
