@@ -62,6 +62,7 @@ function daApi(funcionario: FuncionarioApi): Usuario {
     cargoId: funcionario.cargo_id ?? undefined,
     projetos: funcionario.projetos,
     ultimoAcesso: funcionario.ultimo_acesso_em ?? undefined,
+    criadoEm: funcionario.created_at ?? undefined,
     situacao: (funcionario.situacao as SituacaoUsuario | undefined)
       ?? (funcionario.ativo === false ? 'INATIVO' : 'ATIVO'),
     convite: funcionario.convite ?? null,

@@ -21,7 +21,7 @@ HTML, CSS e TypeScript **sem framework**, empacotados com Vite.
 | **Mapa** | As 51 casas de vegetação marcadas sobre a foto aérea; clique abre a ficha com situação, ocupação, responsável e período |
 | **Reservas** | Pedir, aprovar, cancelar e acompanhar |
 | **Projetos** | Projetos, equipe, líder e permissões |
-| **Usuários** | Cadastro, convite e situação |
+| **Usuários** | Cadastro, convite e situação; cartões com minigráfico, filtros por cargo, tabela ordenável e paginada |
 | **Espaços** | Alteração das casas de vegetação |
 | **Logs** | Auditoria de tudo que acontece |
 | **Assistente** | Chat, no canto do mapa, que responde quem está usando cada espaço e até quando |

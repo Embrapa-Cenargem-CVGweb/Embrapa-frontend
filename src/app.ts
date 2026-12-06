@@ -43,6 +43,8 @@ import {
   confirmarPassagemDeLideranca,
   filtrarReservas,
   filtrarUsuarios,
+  irParaPaginaDeUsuarios,
+  ordenarUsuarios,
   limparBusca,
   mostrarReservas,
   mostrarUsuarios,
@@ -527,6 +529,8 @@ function registrarTodasAsAcoes(): void {
     'filtrar-usuarios': (elemento) => {
       filtrarUsuarios((elemento.dataset.filtro as FiltroUsuario) ?? 'todos');
     },
+    'ordenar-usuarios': (elemento) => ordenarUsuarios(elemento.dataset.coluna ?? ''),
+    'pagina-usuarios': (elemento) => irParaPaginaDeUsuarios(Number(elemento.dataset.pagina)),
     'limpar-busca': (elemento) => {
       const alvo = elemento.dataset.target;
       limparBusca(alvo === 'reservas' || alvo === 'usuarios' ? alvo : 'espacos');

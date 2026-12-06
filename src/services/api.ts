@@ -1110,6 +1110,7 @@ export interface FuncionarioApi {
   /** Em quantos projetos a pessoa está na equipe. */
   projetos?: number;
   ultimo_acesso_em?: string | null;
+  created_at?: string | null;
 }
 
 interface RespostaLogin {

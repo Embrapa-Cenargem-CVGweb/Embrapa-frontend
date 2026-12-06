@@ -151,6 +151,8 @@ export interface Usuario {
   projetos?: number;
   /** Ultimo acesso, como a API devolve (AAAA-MM-DD HH:MM:SS). */
   ultimoAcesso?: string;
+  /** Quando a conta foi cadastrada (AAAA-MM-DD HH:MM:SS); desenha os minigráficos. */
+  criadoEm?: string;
   /** Situação do acesso; sem senha criada fica CONVITE_PENDENTE. */
   situacao?: SituacaoUsuario;
   /** Como está o convite de quem ainda não criou a senha. */

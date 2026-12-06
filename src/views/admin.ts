@@ -72,9 +72,19 @@ import type {
 
 type FiltroReserva = 'todas' | 'pendente' | 'ativa';
 
-/** Recortes da lista de usuários: perfil, acesso sem senha e desativados. */
 /** Recorte da lista: todos, um cargo (cargo:Analista), sem senha ou desativados. */
 export type FiltroUsuario = 'todos' | 'sem-senha' | 'inativo' | `cargo:${string}`;
+
+/** Colunas que ordenam a lista de usuários (o data-coluna do cabeçalho). */
+export type ColunaUsuario = 'nome' | 'email' | 'matricula' | 'cargo' | 'situacao' | 'acesso';
+
+const COLUNAS_USUARIO: readonly ColunaUsuario[] = ['nome', 'email', 'matricula', 'cargo', 'situacao', 'acesso'];
+
+/** Quantas pessoas cada página da tabela de usuários mostra. */
+const USUARIOS_POR_PAGINA = 7;
+
+/** Quantas semanas o minigráfico dos cartões de usuários cobre. */
+const SEMANAS_DO_GRAFICO = 12;
 
 /**
  * O que o administrador pode gravar, na ordem em que a tela mostra. Mesma
@@ -97,6 +107,9 @@ let buscaReservas = '';
 let buscaUsuarios = '';
 let filtroReservas: FiltroReserva = 'todas';
 let filtroUsuarios: FiltroUsuario = 'todos';
+let ordemUsuarios: { coluna: ColunaUsuario; crescente: boolean } = { coluna: 'nome', crescente: true };
+/** Página da tabela de usuários, a partir de 1. */
+let paginaUsuarios = 1;
 /** Usuário aberto no formulário de edição. */
 let usuarioEmEdicao: string | null = null;
 /** Cargos do cadastro, lidos uma vez e reusados pelos dois formulários. */
@@ -1243,12 +1256,11 @@ async function atualizarUsuariosDaApi(): Promise<void> {
 }
 
 /**
- * Lista de usuários em tabela.
+ * Lista de usuários em tabela, com ordenação pelo cabeçalho e paginação.
  *
- * Eram cartões com nome, cargo e login — bonito com dez pessoas, inútil com
- * duzentas: não mostrava e-mail nem matrícula, não dizia se o acesso estava
- * ativo e não tinha como procurar ninguém. Tabela com busca e filtros resolve
- * as três coisas e lê igual à de reservas.
+ * Tabela porque o que se procura aqui é uma pessoa específica: e-mail,
+ * identificador, cargo e situação do acesso lado a lado, com busca e filtros.
+ * A paginação deixa a página sem rolagem mesmo com centenas de contas.
  */
 function renderizarUsuarios(): void {
   const corpo = el('tbody-usuarios');
@@ -1259,26 +1271,38 @@ function renderizarUsuarios(): void {
   pintarChipsDeCargo(todos);
 
   const semSenha = todos.filter((u) => u.situacao === 'CONVITE_PENDENTE');
+  const inativos = todos.filter((u) => u.situacao === 'INATIVO').length;
+  setText('conta-todos-usuarios', String(todos.length));
   pintarBadge('badge-sem-senha', semSenha.length);
+  pintarBadge('conta-inativos', inativos);
 
   // Convite que não chegou é o que pede ação do administrador: reenviar.
-  const semEmail = semSenha.filter((u) => u.convite && u.convite.estado !== 'ENVIADO').length;
+  const naoChegaram = semSenha.filter((u) => u.convite && u.convite.estado !== 'ENVIADO');
+  const admins = todos.filter((u) => u.admin);
+  const rotulo = `Contas cadastradas, semana a semana, nas últimas ${SEMANAS_DO_GRAFICO} semanas`;
   pintarStats('stats-usuarios', [
-    { icone: 'users', numero: todos.length, rotulo: 'Usuários' },
-    { icone: 'shield-user', numero: todos.filter((u) => u.admin).length, rotulo: 'Administradores', tom: 'booked' },
-    { icone: 'clock', numero: semSenha.length, rotulo: 'Aguardando criar a senha', tom: 'busy' },
-    { icone: 'send-horizontal', numero: semEmail, rotulo: 'Convites que não chegaram', tom: semEmail ? 'down' : undefined },
+    { icone: 'users', numero: todos.length, rotulo: 'Usuários', tom: 'ok', serie: serieDeCadastro(todos), serieRotulo: rotulo },
+    { icone: 'shield-user', numero: admins.length, rotulo: 'Administradores', tom: 'booked', serie: serieDeCadastro(admins), serieRotulo: rotulo },
+    { icone: 'clock', numero: semSenha.length, rotulo: 'Aguardando criar a senha', tom: 'busy', serie: serieDeCadastro(semSenha), serieRotulo: rotulo },
+    { icone: 'send-horizontal', numero: naoChegaram.length, rotulo: 'Convites que não chegaram', tom: 'down', serie: serieDeCadastro(naoChegaram), serieRotulo: rotulo },
   ]);
 
   const termo = buscaUsuarios.trim().toLowerCase();
-  const filtrando = Boolean(termo) || filtroUsuarios !== 'todos';
 
   const linhas = todos
     .filter((u) => cabeNoFiltroDeUsuario(u))
     .filter((u) => !termo || [u.nome, u.email, u.matricula, u.cargo]
-      .some((campo) => (campo ?? '').toLowerCase().includes(termo)));
+      .some((campo) => (campo ?? '').toLowerCase().includes(termo)))
+    .sort(comparadorDeUsuarios());
 
-  atualizarContador('conta-usuarios', linhas.length, todos.length, filtrando);
+  pintarCabecalhoDeOrdem();
+
+  const paginas = Math.max(1, Math.ceil(linhas.length / USUARIOS_POR_PAGINA));
+  paginaUsuarios = Math.min(Math.max(1, paginaUsuarios), paginas);
+  const inicio = (paginaUsuarios - 1) * USUARIOS_POR_PAGINA;
+  const pagina = linhas.slice(inicio, inicio + USUARIOS_POR_PAGINA);
+
+  pintarPaginacaoDeUsuarios(inicio, pagina.length, linhas.length, paginas);
 
   if (!linhas.length) {
     corpo.innerHTML = linhaVazia(
@@ -1291,7 +1315,123 @@ function renderizarUsuarios(): void {
     return;
   }
 
-  corpo.innerHTML = juntar(linhas.map((u) => linhaDeUsuario(u, eu)));
+  corpo.innerHTML = juntar(pagina.map((u) => linhaDeUsuario(u, eu)));
+}
+
+/**
+ * Quantas contas do grupo existiam no fim de cada uma das últimas semanas,
+ * pela data de cadastro. Sem data de cadastro na resposta da API não há o que
+ * desenhar, e o cartão fica só com o número.
+ */
+function serieDeCadastro(grupo: readonly Usuario[]): number[] | undefined {
+  if (!listarUsuarios().some((u) => u.criadoEm)) return undefined;
+
+  const semana = 7 * 24 * 60 * 60 * 1000;
+  const agora = Date.now();
+  const datas = grupo.map((u) => (u.criadoEm ? Date.parse(u.criadoEm.replace(' ', 'T')) : -Infinity));
+
+  return Array.from({ length: SEMANAS_DO_GRAFICO }, (_, i) => {
+    const corte = agora - (SEMANAS_DO_GRAFICO - 1 - i) * semana;
+    return datas.filter((d) => !(d > corte)).length;
+  });
+}
+
+/** Ordem da situação na coluna: quem tem acesso, quem falta criar a senha, quem foi desativado. */
+const ORDEM_DA_SITUACAO: Record<string, number> = { ATIVO: 0, CONVITE_PENDENTE: 1, INATIVO: 2 };
+
+function comparadorDeUsuarios(): (a: Usuario, b: Usuario) => number {
+  const { coluna, crescente } = ordemUsuarios;
+  const sinal = crescente ? 1 : -1;
+  const texto = (x?: string, y?: string): number =>
+    (x ?? '').localeCompare(y ?? '', 'pt-BR', { sensitivity: 'base', numeric: true });
+  const porNome = (a: Usuario, b: Usuario): number => texto(a.nome, b.nome);
+
+  return (a, b) => {
+    let diferenca = 0;
+
+    switch (coluna) {
+      case 'email':
+        diferenca = texto(a.email, b.email);
+        break;
+      case 'matricula':
+        diferenca = texto(a.matricula, b.matricula);
+        break;
+      case 'cargo':
+        diferenca = texto(cargoDe(a), cargoDe(b));
+        break;
+      case 'situacao':
+        diferenca = (ORDEM_DA_SITUACAO[a.situacao ?? 'ATIVO'] ?? 0) - (ORDEM_DA_SITUACAO[b.situacao ?? 'ATIVO'] ?? 0);
+        break;
+      case 'acesso':
+        // Quem nunca entrou fica no fim nos dois sentidos: não é o "mais antigo".
+        if (!a.ultimoAcesso || !b.ultimoAcesso) {
+          diferenca = Number(!a.ultimoAcesso) - Number(!b.ultimoAcesso);
+          return diferenca || porNome(a, b);
+        }
+        diferenca = a.ultimoAcesso.localeCompare(b.ultimoAcesso);
+        break;
+      default:
+        diferenca = porNome(a, b);
+    }
+
+    return sinal * diferenca || porNome(a, b);
+  };
+}
+
+/** Marca no cabeçalho a coluna que ordena e o sentido (aria-sort e a setinha). */
+function pintarCabecalhoDeOrdem(): void {
+  for (const th of qsa<HTMLTableCellElement>('.table--usuarios th[data-coluna]')) {
+    const ativa = th.dataset.coluna === ordemUsuarios.coluna;
+    if (ativa) th.setAttribute('aria-sort', ordemUsuarios.crescente ? 'ascending' : 'descending');
+    else th.removeAttribute('aria-sort');
+
+    const simbolo = !ativa ? 'chevrons-up-down' : ordemUsuarios.crescente ? 'chevron-up' : 'chevron-down';
+    th.querySelector('use')?.setAttribute('href', `#i-${simbolo}`);
+  }
+}
+
+/**
+ * "Mostrando 1–7 de 27 usuários" e os botões de página. Com muitas páginas,
+ * mostra a primeira, a última e as vizinhas da atual, com "…" no meio.
+ */
+function pintarPaginacaoDeUsuarios(inicio: number, naPagina: number, total: number, paginas: number): void {
+  const intervalo = naPagina > 1 ? `${inicio + 1}–${inicio + naPagina}` : String(inicio + 1);
+  setText(
+    'usuarios-intervalo',
+    total
+      ? `Mostrando ${intervalo} de ${total} ${total === 1 ? 'usuário' : 'usuários'}`
+      : 'Nenhum usuário para mostrar',
+  );
+
+  const nav = el('usuarios-paginas');
+  if (!nav) return;
+  show(nav, paginas > 1);
+  if (paginas <= 1) {
+    nav.innerHTML = '';
+    return;
+  }
+
+  const numeros: (number | null)[] = [];
+  for (let p = 1; p <= paginas; p += 1) {
+    const perto = Math.abs(p - paginaUsuarios) <= 1;
+    if (paginas <= 7 || p === 1 || p === paginas || perto) numeros.push(p);
+    else if (numeros[numeros.length - 1] !== null) numeros.push(null);
+  }
+
+  const seta = (destino: number, simbolo: string, rotulo: string, desligada: boolean): string => html`
+    <button type="button" class="paginas__botao" data-action="pagina-usuarios" data-pagina="${String(destino)}"
+            aria-label="${rotulo}" ${raw(desligada ? 'disabled' : '')}>
+      ${icone(simbolo, 'ic ic--sm')}
+    </button>`;
+
+  nav.innerHTML = juntar([
+    seta(paginaUsuarios - 1, 'chevron-left', 'Página anterior', paginaUsuarios === 1),
+    ...numeros.map((p) => (p === null
+      ? html`<span class="paginas__reticencias" aria-hidden="true">…</span>`
+      : html`<button type="button" class="paginas__botao" data-action="pagina-usuarios" data-pagina="${String(p)}"
+                     aria-label="Página ${String(p)}" ${raw(p === paginaUsuarios ? 'aria-current="page"' : '')}>${String(p)}</button>`)),
+    seta(paginaUsuarios + 1, 'chevron-right', 'Próxima página', paginaUsuarios === paginas),
+  ]);
 }
 
 /** O cargo como está no cadastro agora ("Sem cargo" quando não há). */
@@ -1414,7 +1554,7 @@ function linhaDeUsuario(u: Usuario, eu: Usuario | null): string {
 /** Situação do acesso: ativo, cadastrado sem senha criada, ou desativado. */
 function pillDoAcesso(u: Usuario): string {
   if (u.situacao === 'INATIVO') {
-    return html`<span class="pill pill--down">${icone('ban', 'ic ic--sm')}Inativo</span>`;
+    return html`<span class="pill pill--ponto pill--neutral">Inativo</span>`;
   }
 
   if (u.situacao === 'CONVITE_PENDENTE') {
@@ -1423,30 +1563,48 @@ function pillDoAcesso(u: Usuario): string {
     const dica = u.convite?.mensagem ?? '';
 
     if (estado === 'NAO_ENVIADO' || estado === 'SEM_CONVITE') {
-      return html`<span class="pill pill--down" title="${dica}">${icone('circle-x', 'ic ic--sm')}Sem senha · e-mail não saiu</span>`;
+      return html`<span class="pill pill--ponto pill--down" title="${dica}">Sem senha · e-mail não saiu</span>`;
     }
 
     if (estado === 'VENCIDO') {
-      return html`<span class="pill pill--down" title="${dica}">${icone('clock', 'ic ic--sm')}Sem senha · convite vencido</span>`;
+      return html`<span class="pill pill--ponto pill--down" title="${dica}">Sem senha · convite vencido</span>`;
     }
 
-    return html`<span class="pill pill--busy" title="${dica}">${icone('clock', 'ic ic--sm')}Sem senha · convite enviado</span>`;
+    return html`<span class="pill pill--ponto pill--busy" title="${dica}">Sem senha · convite enviado</span>`;
   }
 
-  return html`<span class="pill pill--ok">${icone('circle-check', 'ic ic--sm')}Ativo</span>`;
+  return html`<span class="pill pill--ponto pill--ok">Ativo</span>`;
 }
 
 export function buscarUsuarios(termo: string): void {
   buscaUsuarios = termo;
+  paginaUsuarios = 1;
   show(el('limpar-usuarios'), Boolean(termo));
   renderizarUsuarios();
 }
 
 export function filtrarUsuarios(filtro: FiltroUsuario): void {
   filtroUsuarios = filtro;
+  paginaUsuarios = 1;
   for (const chip of qsa('[data-action="filtrar-usuarios"]')) {
     chip.setAttribute('aria-checked', String(chip.dataset.filtro === filtro));
   }
+  renderizarUsuarios();
+}
+
+/** Clicar na coluna que já ordena inverte o sentido; outra coluna começa crescente. */
+export function ordenarUsuarios(coluna: string): void {
+  if (!COLUNAS_USUARIO.includes(coluna as ColunaUsuario)) return;
+  ordemUsuarios = ordemUsuarios.coluna === coluna
+    ? { coluna: ordemUsuarios.coluna, crescente: !ordemUsuarios.crescente }
+    : { coluna: coluna as ColunaUsuario, crescente: true };
+  paginaUsuarios = 1;
+  renderizarUsuarios();
+}
+
+export function irParaPaginaDeUsuarios(pagina: number): void {
+  if (!Number.isFinite(pagina)) return;
+  paginaUsuarios = pagina;
   renderizarUsuarios();
 }
 

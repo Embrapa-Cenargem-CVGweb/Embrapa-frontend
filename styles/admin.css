@@ -183,45 +183,267 @@
 }
 
 /* ===========================================================================
-   Tabela de usuários
+   Tela de usuários
 
-   Mesma ideia da de espaços: larguras fixas, e-mail cortado com "…" (o
-   completo fica no title) e as ações só em ícones, para caber sem rolagem.
+   Cartões de números com minigráfico, faixa de filtros com busca ao lado,
+   tabela ordenável pelo cabeçalho e paginação no pé. Larguras fixas e e-mail
+   cortado com "…" (o completo fica no title), para caber sem rolagem lateral.
    =========================================================================== */
+
+/* --- Cartões de números com minigráfico ---------------------------------- */
+
+/* Quatro lado a lado; dois por linha no notebook/tablet; um no celular. */
+.stats.stats--grafico {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (width <= 75rem) {
+  .stats.stats--grafico {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Com os chips quebrando em duas linhas, a pílula vira cartão. */
+  .usuarios-barra .chips--destaque {
+    border-radius: var(--r-xl);
+  }
+}
+
+@media (width <= 40rem) {
+  .stats.stats--grafico {
+    grid-template-columns: 1fr;
+  }
+}
+
+.stats--grafico .stat {
+  position: relative;
+  min-height: 6.5rem;
+  padding: var(--s-5);
+  overflow: hidden;
+  box-shadow: var(--shadow-2);
+}
+
+.stats--grafico .stat__tile {
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: var(--r-pill);
+}
+
+.stats--grafico .stat__tile .ic {
+  width: 1.625rem;
+  height: 1.625rem;
+}
+
+.stats--grafico .stat__texto {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.stats--grafico .stat__num {
+  /* Divide a linha com o minigráfico; o rótulo passa por baixo dele. */
+  padding-right: 5.5rem;
+  font-size: var(--text-2xl);
+  font-weight: var(--fw-semibold);
+}
+
+.stats--grafico .stat__label {
+  font-size: var(--text-sm);
+  color: var(--fg-2);
+}
+
+/* No canto de cima, à direita: o rótulo embaixo do número fica com a
+   largura toda. A linha herda a cor do tom do cartão (currentColor no SVG). */
+.stat__grafico {
+  position: absolute;
+  top: var(--s-4);
+  right: var(--s-4);
+  width: 5rem;
+  height: 2.25rem;
+  color: var(--fg-muted);
+  pointer-events: none;
+}
+
+.stat[data-tone="ok"] .stat__grafico { color: var(--ok); }
+
+.stat[data-tone="busy"] .stat__grafico { color: var(--busy); }
+
+.stat[data-tone="booked"] .stat__grafico { color: var(--booked); }
+
+.stat[data-tone="down"] .stat__grafico { color: var(--down); }
+
+/* --- Filtros e busca ------------------------------------------------------ */
+
+.usuarios-barra {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.chips--destaque {
+  gap: var(--s-1);
+  padding: var(--s-1);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  box-shadow: var(--shadow-1);
+}
+
+.chips--destaque .chip {
+  min-height: 2.5rem;
+  padding: 0 var(--s-3);
+  font-size: var(--text-sm);
+  color: var(--fg-2);
+  border-radius: var(--r-pill);
+}
+
+.chips--destaque .chip:hover {
+  color: var(--fg);
+  background: var(--surface-3);
+}
+
+.chips--destaque .chip__conta {
+  font-size: var(--text-xs);
+  font-weight: var(--fw-semibold);
+  color: var(--fg-2);
+}
+
+/* Filtro escolhido: pílula cheia na cor da marca. */
+.chips--destaque .chip[aria-checked="true"] {
+  color: var(--accent-fg);
+  background: var(--accent);
+  box-shadow: var(--shadow-1);
+}
+
+.chips--destaque .chip[aria-checked="true"] .chip__conta {
+  color: inherit;
+  opacity: 0.85;
+}
+
+.chips--destaque .chip__conta[hidden] {
+  display: none;
+}
+
+/* A busca encolhe antes de a faixa quebrar; quebrando, fica à direita. */
+.usuarios-barra .search {
+  flex: 1 1 14rem;
+  max-width: 21rem;
+  margin-left: auto;
+}
+
+.usuarios-barra .search .input {
+  width: 100%;
+  min-height: 2.75rem;
+  background: var(--surface);
+  border-radius: var(--r-pill);
+  box-shadow: var(--shadow-1);
+}
+
+/* --- Tabela --------------------------------------------------------------- */
+
+.view .section.section--usuarios {
+  flex: none;
+  min-height: 0;
+}
+
+.view .section.section--usuarios .table-wrap {
+  border-radius: var(--r-xl);
+}
 
 .table--usuarios {
   table-layout: fixed;
 }
 
-.table--usuarios .col-nome { width: 21%; }
+.table--usuarios .col-nome { width: 19%; }
 
 .table--usuarios .col-email { width: 21%; }
 
-.table--usuarios .col-matricula { width: 7.5rem; }
+.table--usuarios .col-matricula { width: 10%; }
 
-.table--usuarios .col-cargo { width: 13%; }
+.table--usuarios .col-cargo { width: 12%; }
 
-.table--usuarios .col-situacao { width: 15%; }
+.table--usuarios .col-situacao { width: 16%; }
 
-.table--usuarios .col-acesso { width: 11%; }
+.table--usuarios .col-acesso { width: 12%; }
 
 .table--usuarios .col-acoes { width: 8.5rem; }
 
-.view .table--usuarios th,
-.view .table--usuarios td {
-  padding-inline: var(--s-3);
+/* Cabeçalho em texto normal, com o botão que ordena ocupando a célula. */
+.view .table.table--usuarios th {
+  padding: var(--s-3) var(--s-4);
+  font-size: var(--text-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--fg);
+  letter-spacing: 0;
+  text-transform: none;
+  background: var(--surface);
 }
 
-.table--usuarios th {
+.th-ordem {
+  display: inline-flex;
+  gap: var(--s-2);
+  align-items: center;
+  max-width: 100%;
+  padding: var(--s-1) 0;
+  font: inherit;
+  color: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+
+.th-ordem__texto {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.th-ordem .ic {
+  flex: none;
+  color: var(--fg-muted);
+}
+
+.th-ordem:hover .ic,
+th[aria-sort] .th-ordem .ic {
+  color: var(--accent);
+}
+
+.th-ordem:focus-visible {
+  border-radius: var(--r-sm);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .table--usuarios td {
   overflow-wrap: break-word;
 }
 
-/* Matrícula é um código: inteira numa linha só. */
+/* Linhas mais altas só na tabela; no modo cartão vale o espaçamento dele. */
+@media (width > 75rem) {
+  .view .table.table--usuarios td {
+    padding: var(--s-4);
+  }
+}
+
+/* Avatar maior e no verde da marca, como os cartões. */
+.table--usuarios .av {
+  width: 2.5rem;
+  height: 2.5rem;
+  font-size: var(--text-xs);
+  color: var(--ok-soft-fg);
+  background: var(--ok-soft);
+}
+
+.table--usuarios .table__name {
+  font-weight: var(--fw-semibold);
+}
+
+.table--usuarios .cell-icon .ic {
+  color: var(--ok);
+}
+
+/* Identificador é um código: inteiro numa linha só. */
 .table--usuarios td[data-label="Identificador interno"] {
   white-space: nowrap;
 }
@@ -237,7 +459,81 @@
 
 .table--usuarios .pill {
   max-width: 100%;
+  padding: var(--s-1) var(--s-3);
+  font-size: var(--text-xs);
   white-space: normal;
+}
+
+/* Situação com bolinha na frente; a palavra continua dizendo o estado. */
+.pill--ponto::before {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  content: "";
+  background: currentColor;
+  border-radius: var(--r-pill);
+}
+
+/* Ações em quadradinhos com borda. */
+.table--usuarios .table__actions .btn--icon {
+  width: 2.5rem;
+  min-height: 2.5rem;
+  border-radius: var(--r-md);
+}
+
+/* --- Paginação ------------------------------------------------------------ */
+
+.paginas {
+  display: flex;
+  gap: var(--s-2);
+  align-items: center;
+}
+
+.paginas[hidden] {
+  display: none;
+}
+
+.paginas__botao {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2.5rem;
+  height: 2.5rem;
+  padding: 0 var(--s-2);
+  font-size: var(--text-sm);
+  font-weight: var(--fw-medium);
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-2);
+  cursor: pointer;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+
+.paginas__botao:hover:not(:disabled, [aria-current]) {
+  color: var(--fg);
+  background: var(--surface-3);
+}
+
+.paginas__botao[aria-current="page"] {
+  font-weight: var(--fw-semibold);
+  color: var(--accent-fg);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.paginas__botao:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.paginas__reticencias {
+  padding: 0 var(--s-1);
+  color: var(--fg-muted);
+}
+
+#view-usuarios .paginacao__info {
+  font-size: var(--text-sm);
 }
 
 /* ===========================================================================
@@ -355,6 +651,11 @@
 
   .section__tools .search .input {
     width: 100%;
+  }
+
+  .usuarios-barra .search {
+    flex: 1 1 100%;
+    max-width: none;
   }
 }
 
